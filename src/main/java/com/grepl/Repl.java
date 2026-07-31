@@ -3,14 +3,11 @@ package com.grepl;
 import groovy.lang.Binding;
 import groovy.lang.GroovyShell;
 import groovy.lang.MissingPropertyException;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
-import org.jline.terminal.Terminal;
-import org.jline.terminal.TerminalBuilder;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,30 +34,23 @@ public final class Repl {
             Pattern.compile("(?m)^(\\s*)def\\s+(\\w+)(\\s*=)");
 
     public static void main(String[] args) throws IOException {
-        Terminal terminal = TerminalBuilder.builder()
-                .system(true)
-                .build();
-        LineReader reader = LineReaderBuilder.builder()
-                .terminal(terminal)
-                .build();
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(System.in, StandardCharsets.UTF_8));
 
         Binding binding = new Binding();
         GroovyShell shell = new GroovyShell(binding);
 
-        terminal.writer().println("gREPL - simple Groovy REPL (Java 17). Type :quit to exit.");
-        terminal.flush();
+        System.out.println("gREPL - simple Groovy REPL (Java 17). Type :quit to exit.");
 
         StringBuilder buffer = new StringBuilder();
 
         while (true) {
             String prompt = buffer.length() == 0 ? PROMPT : CONTINUATION_PROMPT;
-            String line;
-            try {
-                line = reader.readLine(prompt);
-            } catch (UserInterruptException e) {
-                buffer.setLength(0);
-                continue;
-            } catch (EndOfFileException e) {
+            System.out.print(prompt);
+            System.out.flush();
+
+            String line = reader.readLine();
+            if (line == null) {
                 break;
             }
 
@@ -80,19 +70,16 @@ public final class Repl {
             try {
                 Object result = shell.evaluate(stripDef(source));
                 if (result != null) {
-                    terminal.writer().println("=> " + result);
+                    System.out.println("=> " + result);
                 }
             } catch (MissingPropertyException e) {
-                terminal.writer().println("error: unknown variable '" + e.getProperty() + "'");
+                System.out.println("error: unknown variable '" + e.getProperty() + "'");
             } catch (Exception e) {
-                terminal.writer().println("error: " + e);
+                System.out.println("error: " + e);
             }
-            terminal.flush();
         }
 
-        terminal.writer().println("Bye!");
-        terminal.flush();
-        terminal.close();
+        System.out.println("Bye!");
     }
 
     private static boolean isExitCommand(String line) {
